@@ -53,6 +53,7 @@ export function LeadDetail({ lead, activities, onRefresh }: LeadDetailProps) {
   const [closingReason, setClosingReason] = useState('');
   const [copied, setCopied] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [editRevenue, setEditRevenue] = useState(false);
   const [revenueValue, setRevenueValue] = useState(lead.revenue?.toString() || '');
   const { update, loading } = useLeadMutations();
@@ -60,37 +61,110 @@ export function LeadDetail({ lead, activities, onRefresh }: LeadDetailProps) {
   const classification = lead.classification as LeadClassification | null;
 
   const handleAddNote = async () => {
-    if (!newNote.trim()) return;
+    if (!newNote.trim() || addingNote) return;
+
     setAddingNote(true);
-    await addNote(lead.id, newNote.trim());
-    setNewNote('');
-    setAddingNote(false);
-    onRefresh();
+    setActionError(null);
+
+    try {
+      const result = await addNote(lead.id, newNote.trim());
+
+      if (result.error) {
+        throw new Error(result.error);
+      }
+
+      setNewNote('');
+      onRefresh();
+    } catch (error) {
+      console.error('Error adding lead note:', error);
+      setActionError(
+        error instanceof Error ? error.message : 'No se pudo guardar la nota.'
+      );
+    } finally {
+      setAddingNote(false);
+    }
   };
 
   const handleStatusChange = async (newStatus: string) => {
-    await update(lead.id, { status: newStatus as Lead['status'] });
-    onRefresh();
+    setActionError(null);
+    try {
+      const result = await update(lead.id, {
+        status: newStatus as Lead['status'],
+      });
+      if (!result) {
+        throw new Error('No se pudo guardar el estado del lead.');
+      }
+      onRefresh();
+    } catch (error) {
+      console.error('Error updating lead status:', error);
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo actualizar el estado.'
+      );
+    }
   };
 
   const handlePriorityChange = async (newPriority: string) => {
-    await update(lead.id, { priority: newPriority as Lead['priority'] });
-    onRefresh();
+    setActionError(null);
+    try {
+      const result = await update(lead.id, {
+        priority: newPriority as Lead['priority'],
+      });
+      if (!result) {
+        throw new Error('No se pudo guardar la prioridad del lead.');
+      }
+      onRefresh();
+    } catch (error) {
+      console.error('Error updating lead priority:', error);
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo actualizar la prioridad.'
+      );
+    }
   };
 
   const handleScoreChange = async (newScore: number) => {
-    await update(lead.id, { score: newScore });
-    onRefresh();
+    setActionError(null);
+    try {
+      const result = await update(lead.id, { score: newScore });
+      if (!result) {
+        throw new Error('No se pudo guardar la puntuación del lead.');
+      }
+      onRefresh();
+    } catch (error) {
+      console.error('Error updating lead score:', error);
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo actualizar la puntuación.'
+      );
+    }
   };
 
   const handleMarkAsHot = async () => {
-    await markLeadAsHot(lead.id);
-    onRefresh();
+    setActionError(null);
+    try {
+      const result = await markLeadAsHot(lead.id);
+      if (result.error) throw new Error(result.error);
+      onRefresh();
+    } catch (error) {
+      console.error('Error marking lead as HOT:', error);
+      setActionError(error instanceof Error ? error.message : 'No se pudo marcar el lead como HOT.');
+    }
   };
 
   const handleRecalculateScore = async () => {
-    await recalculateLeadScore(lead.id);
-    onRefresh();
+    setActionError(null);
+    try {
+      const result = await recalculateLeadScore(lead.id);
+      if (result.error) throw new Error(result.error);
+      onRefresh();
+    } catch (error) {
+      console.error('Error recalculating lead score:', error);
+      setActionError(error instanceof Error ? error.message : 'No se pudo recalcular la puntuación.');
+    }
   };
 
   const handleWhatsApp = async () => {
@@ -114,36 +188,72 @@ export function LeadDetail({ lead, activities, onRefresh }: LeadDetailProps) {
 
   const handleSubmitClose = async () => {
     setSubmitting(true);
+    setActionError(null);
+
     try {
+      let result;
+
       if (closingType === 'won') {
         const revenue = parseFloat(closingRevenue) || 0;
+
         if (revenue <= 0) {
-          alert('Por favor ingresa un monto de revenue válido');
-          setSubmitting(false);
+          setActionError('Por favor ingresa un monto de revenue válido.');
           return;
         }
-        await closeLeadAsWon(lead.id, revenue);
+
+        result = await closeLeadAsWon(lead.id, revenue);
       } else {
-        await closeLeadAsLost(lead.id, closingReason);
+        result = await closeLeadAsLost(lead.id, closingReason);
       }
+
+      if (!result.success) {
+        throw new Error(result.error || 'No se pudo cerrar el lead.');
+      }
+
       setShowCloseModal(false);
       onRefresh();
     } catch (error) {
       console.error('Error closing lead:', error);
+      setActionError(error instanceof Error ? error.message : 'Error al cerrar el lead.');
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   };
 
   const handleReopenLead = async () => {
-    await reopenLead(lead.id, 'contacted');
-    onRefresh();
+    setActionError(null);
+
+    try {
+      const result = await reopenLead(lead.id, 'contacted');
+
+      if (!result.success) {
+        throw new Error(result.error || 'No se pudo reabrir el lead.');
+      }
+
+      onRefresh();
+    } catch (error) {
+      console.error('Error reopening lead:', error);
+      setActionError(error instanceof Error ? error.message : 'Error al reabrir el lead.');
+    }
   };
 
   const handleSaveRevenue = async () => {
-    const revenue = parseFloat(revenueValue) || null;
-    await updateLeadRevenue(lead.id, revenue);
-    setEditRevenue(false);
-    onRefresh();
+    setActionError(null);
+
+    try {
+      const revenue = parseFloat(revenueValue) || null;
+      const result = await updateLeadRevenue(lead.id, revenue);
+
+      if (!result.success) {
+        throw new Error(result.error || 'No se pudo guardar el revenue.');
+      }
+
+      setEditRevenue(false);
+      onRefresh();
+    } catch (error) {
+      console.error('Error saving revenue:', error);
+      setActionError(error instanceof Error ? error.message : 'Error al guardar el revenue.');
+    }
   };
 
   const handleCopy = (text: string) => {
@@ -156,6 +266,19 @@ export function LeadDetail({ lead, activities, onRefresh }: LeadDetailProps) {
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
+      {actionError && (
+        <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="font-semibold hover:underline"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
+
       <div className="mb-6">
         <button
           onClick={() => navigate('/leads')}

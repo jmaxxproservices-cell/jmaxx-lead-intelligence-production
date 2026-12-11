@@ -7,6 +7,8 @@ export function useLeads(filters?: {
   source?: string;
   priority?: string;
   search?: string;
+  limit?: number;
+  offset?: number;
 }) {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -24,7 +26,7 @@ export function useLeads(filters?: {
       setCount(result.count || 0);
     }
     setLoading(false);
-  }, [filters?.status, filters?.source, filters?.priority, filters?.search]);
+  }, [filters?.status, filters?.source, filters?.priority, filters?.search, filters?.limit, filters?.offset]);
 
   useEffect(() => {
     fetchLeads();

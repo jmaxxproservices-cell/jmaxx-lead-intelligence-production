@@ -1,0 +1,12 @@
+name = "jmaxx-visibility-api"
+main = "worker/index.ts"
+compatibility_date = "2026-12-10"
+
+[vars]
+APP_ENV = "development"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jmaxx-visibility-db"
+database_id = "49d62059-9b4e-42df-b76e-78bc6e61b47f"
+migrations_dir = "worker/migrations"

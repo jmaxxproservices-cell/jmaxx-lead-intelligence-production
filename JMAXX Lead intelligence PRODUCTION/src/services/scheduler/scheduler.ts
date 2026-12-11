@@ -477,13 +477,14 @@ class SchedulerService {
     return Number(data?.[field] || 0);
   }
 
-  private getExecution(id: string): Promise<Record<string, unknown> | null> {
-    return supabase
+  private async getExecution(id: string): Promise<Record<string, unknown> | null> {
+    const { data } = await supabase
       .from('execution_history')
       .select('*')
       .eq('id', id)
-      .single()
-      .then(({ data }) => data);
+      .single();
+
+    return data as Record<string, unknown> | null;
   }
 
   private calculateNextRun(cron: string): Date {
@@ -536,12 +537,17 @@ class SchedulerService {
     );
   }
 
-  private async logSystemHealth(component: string, status: string): Promise<void> {
+  private async logSystemHealth(
+    component: string,
+    status: string,
+    metadata: Record<string, unknown> = {}
+  ): Promise<void> {
     await supabase
       .from('system_health')
       .update({
         status,
         last_check: new Date().toISOString(),
+        ...metadata,
       })
       .eq('component', component);
   }

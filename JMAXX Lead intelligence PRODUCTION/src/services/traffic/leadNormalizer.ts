@@ -1,6 +1,6 @@
 // src/services/traffic/leadNormalizer.ts
 
-import type { TrafficPayload } from './trafficEngine';
+import type { TrafficPayload } from './types';
 
 export interface NormalizedLead extends TrafficPayload {
   phone?: string;

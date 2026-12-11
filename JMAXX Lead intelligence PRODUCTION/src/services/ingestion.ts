@@ -54,11 +54,11 @@ export async function ingestLeadsFromConnector(
 
     for (const externalLead of externalLeads) {
       try {
-        if (!connector.validate(normalizedPartial)) {
+        const normalized = connector.normalize(externalLead);
+
+        if (!connector.validate(normalized)) {
           continue;
         }
-
-        const normalized = connector.normalize(externalLead);
 
         const { data: existing } = await supabase
           .from('leads')

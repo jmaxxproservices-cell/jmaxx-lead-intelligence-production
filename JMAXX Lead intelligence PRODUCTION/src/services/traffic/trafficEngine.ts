@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { normalizeLead } from './leadNormalizer';
 import { triggerHotLeadAutomation } from './automation';
 import { validateAndGetSource } from './sourceRegistry';

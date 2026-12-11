@@ -1,242 +1,162 @@
-import { supabase } from '../lib/supabase';
-import { Lead, LeadStatus } from '../types';
-import { Activity } from '../types';
-import { processNewLead, updateLeadScore, markLeadAsHot as markHot } from './eventSystem';
+import { Lead, LeadStatus, Activity } from '../types';
 
-export async function getLeads(
-  filters?: {
-    status?: LeadStatus;
-    source?: string;
-    priority?: string;
-    search?: string;
-    limit?: number;
-    offset?: number;
-  }
-): Promise<{ data: Lead[] | null; error: string | null; count?: number }> {
-  let query = supabase
-    .from('leads')
-    .select('*', { count: 'exact' })
-    .order('created_at', { ascending: false });
+const API = '/api';
 
-  if (filters?.status) {
-    query = query.eq('status', filters.status);
+async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${API}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  });
+  const result = await response.json();
+  if (!response.ok || result.success === false) {
+    throw new Error(result.error || `Error HTTP ${response.status}`);
   }
-  if (filters?.source) {
-    query = query.eq('source', filters.source);
-  }
-  if (filters?.priority) {
-    query = query.eq('priority', filters.priority);
-  }
-  if (filters?.search) {
-    query = query.or(`title.ilike.%${filters.search}%,contact_name.ilike.%${filters.search}%,city.ilike.%${filters.search}%`);
-  }
-  if (filters?.limit) {
-    query = query.limit(filters.limit);
-  }
-  if (filters?.offset) {
-    query = query.range(filters.offset, filters.offset + (filters.limit || 10) - 1);
-  }
+  return result as T;
+}
 
-  const { data, error, count } = await query;
+function queryString(filters?: {
+  status?: LeadStatus;
+  source?: string;
+  priority?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}) {
+  const params = new URLSearchParams();
+  if (filters?.status) params.set('status', filters.status);
+  if (filters?.source) params.set('source', filters.source);
+  if (filters?.priority) params.set('priority', filters.priority);
+  if (filters?.search) params.set('search', filters.search);
+  if (filters?.limit) params.set('limit', String(filters.limit));
+  if (filters?.offset) params.set('offset', String(filters.offset));
+  return params.toString();
+}
 
-  if (error) {
-    return { data: null, error: error.message };
+export async function getLeads(filters?: {
+  status?: LeadStatus;
+  source?: string;
+  priority?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ data: Lead[] | null; error: string | null; count?: number }> {
+  try {
+    const result = await api<{ data: Lead[]; count: number }>(
+      `/leads${queryString(filters) ? `?${queryString(filters)}` : ''}`
+    );
+    return { data: result.data, count: result.count, error: null };
+  } catch (error) {
+    return { data: null, error: (error as Error).message };
   }
-
-  return { data, error: null, count };
 }
 
 export async function getLeadById(id: string): Promise<{ data: Lead | null; error: string | null }> {
-  const { data, error } = await supabase
-    .from('leads')
-    .select('*')
-    .eq('id', id)
-    .maybeSingle();
-
-  if (error) {
-    return { data: null, error: error.message };
+  try {
+    const result = await api<{ lead: Lead }>(`/leads/${encodeURIComponent(id)}`);
+    return { data: result.lead, error: null };
+  } catch (error) {
+    return { data: null, error: (error as Error).message };
   }
-
-  return { data, error: null };
 }
 
-export async function createLead(
-  lead: Partial<Lead>
-): Promise<{ data: Lead | null; error: string | null }> {
-  const { data, error } = await supabase
-    .from('leads')
-    .insert({
-      ...lead,
-      status: lead.status || 'new',
-      priority: lead.priority || 'medium',
-      score: lead.score || 50,
-    })
-    .select()
-    .single();
-
-  if (error) {
-    return { data: null, error: error.message };
+export async function createLead(lead: Partial<Lead>): Promise<{ data: Lead | null; error: string | null }> {
+  try {
+    const result = await api<{ lead: Lead }>('/leads', {
+      method: 'POST',
+      body: JSON.stringify(lead),
+    });
+    return { data: result.lead, error: null };
+  } catch (error) {
+    return { data: null, error: (error as Error).message };
   }
-
-  await processNewLead(data);
-
-  return { data, error: null };
 }
 
-export async function updateLead(
-  id: string,
-  updates: Partial<Lead>
-): Promise<{ data: Lead | null; error: string | null }> {
-  const { data: oldLead } = await supabase
-    .from('leads')
-    .select('status, priority, score')
-    .eq('id', id)
-    .maybeSingle();
-
-  const { data, error } = await supabase
-    .from('leads')
-    .update(updates)
-    .eq('id', id)
-    .select()
-    .single();
-
-  if (error) {
-    return { data: null, error: error.message };
+export async function updateLead(id: string, updates: Partial<Lead>): Promise<{ data: Lead | null; error: string | null }> {
+  try {
+    const result = await api<{ lead: Lead }>(`/leads/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+    return { data: result.lead, error: null };
+  } catch (error) {
+    return { data: null, error: (error as Error).message };
   }
-
-  if (oldLead && oldLead.status !== updates.status) {
-    await logActivity(id, 'status_changed', `Estado cambiado a ${updates.status}`,
-      `De ${oldLead.status} a ${updates.status}`);
-  }
-  if (updates.priority && oldLead?.priority !== updates.priority) {
-    await logActivity(id, 'priority_changed', `Prioridad cambiada a ${updates.priority}`,
-      `De ${oldLead.priority} a ${updates.priority}`);
-  }
-  if (updates.score !== undefined && oldLead?.score !== updates.score) {
-    await logActivity(id, 'score_updated', `Score actualizado a ${updates.score}`,
-      `De ${oldLead.score} a ${updates.score}`);
-  }
-
-  return { data, error: null };
 }
 
 export async function deleteLead(id: string): Promise<{ error: string | null }> {
-  const { error } = await supabase.from('leads').delete().eq('id', id);
-
-  return { error: error?.message || null };
+  try {
+    await api(`/leads/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    return { error: null };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
 }
 
 export async function getLeadStats(): Promise<{
   data: {
-    new: number;
-    contacted: number;
-    quoted: number;
-    won: number;
-    lost: number;
-    total: number;
-    hot: number;
-    high: number;
-    medium: number;
-    low: number;
+    new: number; contacted: number; quoted: number; won: number; lost: number;
+    total: number; hot: number; high: number; medium: number; low: number;
   } | null;
   error: string | null;
 }> {
-  const { data, error } = await supabase
-    .from('leads')
-    .select('status, classification');
-
-  if (error) {
-    return { data: null, error: error.message };
+  try {
+    const result = await api<{ stats: Record<string, number> }>('/leads/stats');
+    const s = result.stats;
+    return {
+      data: {
+        new: s.new || 0, contacted: s.contacted || 0, quoted: s.quoted || 0,
+        won: s.won || 0, lost: s.lost || 0, total: s.total || 0,
+        hot: s.hot || 0, high: s.high || 0, medium: s.medium || 0, low: s.low || 0,
+      },
+      error: null,
+    };
+  } catch (error) {
+    return { data: null, error: (error as Error).message };
   }
-
-  const stats = {
-    new: 0,
-    contacted: 0,
-    quoted: 0,
-    won: 0,
-    lost: 0,
-    total: data.length,
-    hot: 0,
-    high: 0,
-    medium: 0,
-    low: 0,
-  };
-
-  const validStatuses: LeadStatus[] = ['new', 'contacted', 'quoted', 'won', 'lost'];
-  const validClassifications = ['hot', 'high', 'medium', 'low'] as const;
-
-  data.forEach((item) => {
-    const status = item.status as string;
-    if (validStatuses.includes(status as LeadStatus)) {
-      stats[status as LeadStatus]++;
-    }
-    const classification = item.classification as string;
-    if (classification && validClassifications.includes(classification as typeof validClassifications[number])) {
-      stats[classification as 'hot' | 'high' | 'medium' | 'low']++;
-    }
-  });
-
-  return { data: stats, error: null };
 }
 
 export async function markLeadAsHot(leadId: string): Promise<{ error: string | null }> {
   try {
-    await markHot(leadId);
+    await api(`/leads/${encodeURIComponent(leadId)}/hot`, { method: 'POST' });
     return { error: null };
-  } catch (err) {
-    return { error: (err as Error).message };
+  } catch (error) {
+    return { error: (error as Error).message };
   }
 }
 
 export async function recalculateLeadScore(leadId: string): Promise<{ score: number; error: string | null }> {
   try {
-    const result = await updateLeadScore(leadId);
+    const result = await api<{ score: number }>(
+      `/leads/${encodeURIComponent(leadId)}/recalculate`, { method: 'POST' }
+    );
     return { score: result.score, error: null };
-  } catch (err) {
-    return { score: 0, error: (err as Error).message };
+  } catch (error) {
+    return { score: 0, error: (error as Error).message };
   }
 }
 
-async function logActivity(
-  leadId: string,
-  type: string,
-  title: string,
-  description?: string
-): Promise<void> {
-  await supabase.from('activities').insert({
-    lead_id: leadId,
-    type,
-    title,
-    description,
-  });
-}
-
-export async function getActivities(
-  leadId: string
-): Promise<{ data: Activity[] | null; error: string | null }> {
-  const { data, error } = await supabase
-    .from('activities')
-    .select('*')
-    .eq('lead_id', leadId)
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    return { data: null, error: error.message };
+export async function getActivities(leadId: string): Promise<{ data: Activity[] | null; error: string | null }> {
+  try {
+    const result = await api<{ activities: Activity[] }>(
+      `/leads/${encodeURIComponent(leadId)}/activities`
+    );
+    return { data: result.activities, error: null };
+  } catch (error) {
+    return { data: null, error: (error as Error).message };
   }
-
-  return { data, error: null };
 }
 
-export async function addNote(
-  leadId: string,
-  note: string
-): Promise<{ error: string | null }> {
-  const { error } = await supabase.from('activities').insert({
-    lead_id: leadId,
-    type: 'note_added',
-    title: 'Nueva nota',
-    description: note,
-  });
-
-  return { error: error?.message || null };
+export async function addNote(leadId: string, note: string): Promise<{ error: string | null }> {
+  try {
+    await api(`/leads/${encodeURIComponent(leadId)}/activities`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    });
+    return { error: null };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
 }

@@ -43,7 +43,7 @@ const PRIORITY_RULES = {
     action: 'review_later',
     maxResponseMinutes: 10080,
   },
-};
+} as const;
 
 export async function getPriorityActions(limit: number = 20): Promise<PriorityActionItem[]> {
   const { data: leads } = await supabase

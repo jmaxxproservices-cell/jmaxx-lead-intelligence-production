@@ -221,7 +221,9 @@ export class HomegateConnector extends BaseConnector {
   }
 }
 
-export const connectorRegistry: Map<string, typeof BaseConnector> = new Map([
+type ConnectorConstructor = new (config: ConnectorConfig) => ILeadConnector;
+
+export const connectorRegistry: Map<string, ConnectorConstructor> = new Map([
   ['anibis', AnibisConnector],
   ['tutti', TuttiConnector],
   ['homegate', HomegateConnector],

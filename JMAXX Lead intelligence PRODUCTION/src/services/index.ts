@@ -61,4 +61,5 @@ export type {
 
 // Legacy exports
 export { BaseConnector, AnibisConnector, HomegateConnector, TuttiConnector, connectorRegistry } from './connectors';
-export type { NormalizedLead, FetchResult, IngestResult, ConnectorConfig } from './connectors';
+export type { NormalizedLead, FetchResult, ConnectorConfig } from './connectors';
+export type { IngestResult } from './connectors/base';

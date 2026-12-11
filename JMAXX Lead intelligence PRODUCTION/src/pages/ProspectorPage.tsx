@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Search, MapPin, Plus, CheckCircle, Building2, Phone, Globe, Star } from 'lucide-react';
 import { searchPlaces, getPlaceDetails, PlaceResult } from '../services/placesService';
 import { searchZefix, ZefixCompany } from '../services/zefixService';
-import { useLeads } from '../hooks/useLeads';
+import { useLeadMutations } from '../hooks/useLeads';
 import { generateLeadId } from '../utils';
 
 type ProspectSource = 'google' | 'zefix';
@@ -25,7 +25,7 @@ export function ProspectorPage() {
   const [results, setResults] = useState<Prospect[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { createLead } = useLeads();
+  const { create: createLead } = useLeadMutations();
 
   async function handleSearch() {
     if (!keyword.trim()) return;
@@ -66,18 +66,31 @@ export function ProspectorPage() {
   }
 
   async function handleAddToPipeline(prospect: Prospect) {
-    await createLead({
-      company_name: prospect.name,
+    const created = await createLead({
+      title: prospect.name,
+      description: null,
       contact_name: null,
       email: null,
       phone: prospect.phone || null,
-      website: prospect.website || null,
-      address: prospect.address,
+      city: location || null,
+      canton: null,
+      service_type: null,
       source: `prospector-${prospect.source}`,
       status: 'new',
+      priority: 'medium',
       score: 50,
-      notes: `Found via Lead Prospector (${prospect.source})`,
+      notes: [
+        `Found via Lead Prospector (${prospect.source})`,
+        prospect.address ? `Adresse: ${prospect.address}` : null,
+        prospect.website ? `Site web: ${prospect.website}` : null,
+      ].filter(Boolean).join(' | '),
     });
+
+    if (!created) {
+      setError('Impossible d’ajouter cette entreprise au pipeline.');
+      return;
+    }
+
     setResults(prev =>
       prev.map(r => r.id === prospect.id ? { ...r, added: true } : r)
     );

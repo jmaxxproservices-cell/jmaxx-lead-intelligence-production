@@ -1,4 +1,5 @@
-import { BaseConnector, ConnectorConfig, IngestResult } from './base';
+import { BaseConnector } from './base';
+import type { ConnectorConfig, IngestResult } from './base';
 import { AnibisConnector, createAnibisConnector } from './anibis';
 import { HomegateConnector, createHomegateConnector } from './homegate';
 import { TuttiConnector, createTuttiConnector } from './tutti';
@@ -253,4 +254,4 @@ export type {
   FetchResult,
   IngestResult,
   ValidationResult,
-};
+} from './base';

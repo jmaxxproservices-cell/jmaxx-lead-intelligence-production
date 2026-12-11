@@ -15,7 +15,10 @@ export type LeadEventType =
   | 'email_sent'
   | 'quote_created'
   | 'marked_hot'
-  | 'note_added';
+  | 'note_added'
+  | 'revenue_updated'
+  | 'lead_won'
+  | 'lead_lost';
 
 export interface LeadEvent {
   id: string;

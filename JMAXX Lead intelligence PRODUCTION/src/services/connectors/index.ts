@@ -24,4 +24,5 @@ export { WebsiteFormConnector, createWebsiteFormConnector } from './website';
 export type { WebsiteFormConfig, WebsiteFormSubmission } from './website';
 
 // Registry and orchestration
-export { connectorRegistry, ConnectorType, ConnectorFactory } from './registry';
+export { connectorRegistry } from './registry';
+export type { ConnectorType, ConnectorFactory } from './registry';

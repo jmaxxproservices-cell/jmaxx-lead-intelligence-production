@@ -193,10 +193,22 @@ class ExecutionQueueService {
     };
 
     if (stats) {
-      for (const s of stats) {
-        const status = s.status as QueueStats[keyof QueueStats];
-        if (typeof counts[status] === 'number') {
-          (counts as Record<string, number>)[status]++;
+      for (const item of stats) {
+        switch (item.status) {
+          case 'pending':
+            counts.pending++;
+            break;
+          case 'running':
+            counts.running++;
+            break;
+          case 'completed':
+            counts.completed++;
+            break;
+          case 'failed':
+            counts.failed++;
+            break;
+          default:
+            break;
         }
       }
     }

@@ -22,7 +22,7 @@ export interface OperationsMetrics {
   activeConnectors: number;
   lastSync: string | null;
   nextSync: string | null;
-  systemHealth: 'healthy' | 'degraded' | 'down';
+  systemHealth: 'healthy' | 'degraded' | 'down' | 'unknown';
 }
 
 export interface LeadFilter {

@@ -1,5 +1,6 @@
 import { ExternalLead, NormalizedLead, ConnectorConfig, FetchResult } from './connectors';
 import { supabase } from '../lib/supabase';
+import type { LeadPriority } from '../types';
 
 export interface AnibisListing {
   id: string;
@@ -256,7 +257,7 @@ function detectServiceScore(category?: string): number {
   return scores[category || ''] || 0;
 }
 
-function detectPriority(listing: AnibisListing): string {
+function detectPriority(listing: AnibisListing): LeadPriority {
   const text = `${listing.title} ${listing.description}`.toLowerCase();
   if (text.includes('urgent') || text.includes('dès') || text.includes('demain') || text.includes('asap')) {
     return 'urgent';

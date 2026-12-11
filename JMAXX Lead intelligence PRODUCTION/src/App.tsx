@@ -43,6 +43,10 @@ function App() {
   };
 
   useEffect(() => {
+    if (import.meta.env.DEV) {
+      setIsAuthenticated(true);
+      return;
+    }
     const sessionKey = 'jmaxx_auth_session';
     const hasSession = sessionStorage.getItem(sessionKey);
 
